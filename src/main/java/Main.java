@@ -344,9 +344,21 @@ public class Main {
         Process p = pb.start();
 
         if (r.background) {
-            jobs.add(new Job(nextJobId++, p, String.join(" ", r.cmd)));
+            int id = nextJobId++;
+            jobs.add(new Job(id, p, String.join(" ", r.cmd)));
+            System.out.println("[" + id + "] " + getPid(p));
         } else {
             p.waitFor();
+        }
+    }
+
+    public static long getPid(Process p) {
+        try {
+            java.lang.reflect.Field f = p.getClass().getDeclaredField("pid");
+            f.setAccessible(true);
+            return f.getLong(p);
+        } catch (Exception e) {
+            return -1;
         }
     }
 }
