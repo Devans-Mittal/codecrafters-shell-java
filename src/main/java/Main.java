@@ -14,7 +14,17 @@ public class Main {
                 System.out.println(command.substring(5, command.length()));
             }
             else{
-                System.out.println(command + ": command not found");
+                String[] part = command.split("\\s+");
+                String ee = exiexe(part[0]);
+                if(ee != null){
+                    ProcessBuilder pb = new ProcessBuilder(part);
+                    pb.inheritIO();
+                    Process p = pb.start();
+                    p.waitFor();
+                }
+                else{
+                    System.out.println(command + ": command not found");
+                }
             }
             System.out.print("$ ");
             command = sx.nextLine();
@@ -29,14 +39,22 @@ public class Main {
             case "type":
                 return command + " is a shell builtin";
         }
-        String path = System.getenv("PATH");
-        String[] paths = path.split(":");
-        for(String p: paths){
-            File f = new File(p + "/" + command);
-            if(f.exists() && f.canExecute()){
-                return command + " is "+ f.getAbsolutePath();
-            }
+        String ee = exiexe(command);
+        if (ee != null){
+            return command + " is " + ee;
         }
         return command + ": not found";
+    }
+
+    public static String exiexe(String command){
+        String path = System.getenv("PATH");
+        String[] paths = path.split(File.pathSeparator);
+        for(String p: paths){
+            File f = new File(p + "/" + command);  // p,command can also be written instead of p + "/" + command
+            if(f.exists() && f.canExecute()){
+                return f.getAbsolutePath();
+            }
+        }
+        return null;
     }
 }
