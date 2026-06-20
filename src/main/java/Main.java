@@ -13,7 +13,13 @@ public class Main {
                 System.out.println(which(command.substring(5, command.length())));
             }
             else if(command.startsWith("echo ")){
-                System.out.println(command.substring(5, command.length()));
+                List<String> tokens = tokenize(command);
+                for(int i = 1; i < tokens.size(); i++){
+                    if(i > 1) System.out.print(" ");
+                    System.out.print(tokens.get(i));
+                }
+                System.out.println();
+
             }
             else if(command.equals("pwd")){
                 System.out.println(currDir.getAbsolutePath());
@@ -38,8 +44,8 @@ public class Main {
                 }
             }
             else{
-                String[] part = command.split("\\s+");
-                String ee = exiexe(part[0]);
+                List<String> part = tokenize(command);
+                String ee = exiexe(part.get(0));
                 if(ee != null){
                     ProcessBuilder pb = new ProcessBuilder(part);
                     pb.directory(currDir);
@@ -81,5 +87,39 @@ public class Main {
             }
         }
         return null;
+    }
+    
+    public static List<String> tokenize(String command) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder curr = new StringBuilder();
+
+        boolean inSingle = false;
+        boolean inDouble = false;
+
+        for (int i = 0; i < command.length(); i++) {
+            char c = command.charAt(i);
+
+            if (c == '\'' && !inDouble) {
+                inSingle = !inSingle;
+            }
+            else if (c == '"' && !inSingle) {
+                inDouble = !inDouble;
+            }
+            else if (Character.isWhitespace(c) && !inSingle && !inDouble) {
+                if (curr.length() > 0) {
+                    tokens.add(curr.toString());
+                    curr.setLength(0);
+                }
+            }
+            else {
+                curr.append(c);
+            }
+        }
+
+        if (curr.length() > 0) {
+            tokens.add(curr.toString());
+        }
+
+        return tokens;
     }
 }
