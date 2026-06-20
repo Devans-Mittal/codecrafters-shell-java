@@ -3,12 +3,13 @@ import java.io.*;
 public class Main {
     static File currDir = new File(System.getProperty("user.dir"));
     public static void main(String[] args) throws Exception {
-        // TODO: Uncomment the code below to pass the first stage
-        System.out.print("$ ");
         Scanner sx = new Scanner(System.in);
-        String command = sx.nextLine();
-        while(!command.equals("exit")){
-            if(command.startsWith("type ")){
+        while(true){
+            System.out.print("$ ");
+            String command = sx.nextLine();
+            if(command.equals("exit") || command.equals("exit 0")){break;}
+            else if(command.trim().isEmpty()){continue;} 
+            else if(command.startsWith("type ")){
                 System.out.println(which(command.substring(5, command.length())));
             }
             else if(command.startsWith("echo ")){
@@ -18,8 +19,16 @@ public class Main {
                 System.out.println(currDir.getAbsolutePath());
             }
             else if(command.startsWith("cd ")){
-                File newDir = new File(command.substring(3));
-                if(newDir.exists() && newDir.isDirectory()){
+                String p = command.substring(3).trim();
+                if(p.equals("~")){
+                    currDir = new File(System.getProperty("user.home"));
+                }
+                File newDir = new File(p);
+                if(!newDir.isAbsolute()){
+                    newDir = new File(currDir, p);
+                }
+                newDir = newDir.getCanonicalFile();
+                if(newDir.isDirectory()){
                     currDir = newDir;
                 }
                 else{
@@ -31,6 +40,7 @@ public class Main {
                 String ee = exiexe(part[0]);
                 if(ee != null){
                     ProcessBuilder pb = new ProcessBuilder(part);
+                    pb.directory(currDir);
                     pb.inheritIO();
                     Process p = pb.start();
                     p.waitFor();
@@ -39,8 +49,6 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
-            System.out.print("$ ");
-            command = sx.nextLine();
         }
 
     }
@@ -65,7 +73,7 @@ public class Main {
         String path = System.getenv("PATH");
         String[] paths = path.split(File.pathSeparator);
         for(String p: paths){
-            File f = new File(p + "/" + command);  // p,command can also be written instead of p + "/" + command
+            File f = new File(p,command);  // p,command can also be written instead of p + "/" + command
             if(f.exists() && f.canExecute()){
                 return f.getAbsolutePath();
             }
