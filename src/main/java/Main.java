@@ -11,12 +11,14 @@ public class Main {
             else if(command.trim().isEmpty()){continue;} 
             else if(command.startsWith("type ")){
                 Redirection r = parse(tokenize(command));
+                createErrFileIfNeeded(r);
                 PrintStream out = getOut(r);
                 out.println(which(r.cmd.get(1)));
                 if(out != System.out) out.close();
             }
             else if(command.startsWith("echo ")){
                 Redirection r = parse(tokenize(command));
+                createErrFileIfNeeded(r);
                 PrintStream out = getOut(r);
                 for(int i = 1; i < r.cmd.size(); i++){
                     if(i > 1) out.print(" ");
@@ -27,6 +29,7 @@ public class Main {
             }
             else if(command.startsWith("pwd")){
                 Redirection r = parse(tokenize(command));
+                createErrFileIfNeeded(r);
                 PrintStream out = getOut(r);
                 out.println(currDir.getAbsolutePath());
                 if(out != System.out) out.close();
@@ -271,5 +274,11 @@ public class Main {
         return new PrintStream(
             new FileOutputStream(r.stderr, r.appendErr)
         );
+    }
+
+    public static void createErrFileIfNeeded(Redirection r) throws Exception {
+        if (r.stderr != null) {
+            new FileOutputStream(r.stderr, r.appendErr).close();
+        }
     }
 }
