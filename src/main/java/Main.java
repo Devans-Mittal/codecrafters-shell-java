@@ -16,6 +16,9 @@ public class Main {
                 out.println(which(r.cmd.get(1)));
                 if(out != System.out) out.close();
             }
+            else if(command.equals("jobs")){
+                continue;
+            }
             else if(command.startsWith("echo ")){
                 Redirection r = parse(tokenize(command));
                 createErrFileIfNeeded(r);
@@ -99,6 +102,7 @@ public class Main {
             case "type":
             case "pwd":
             case "cd":
+            case "jobs":
                 return command + " is a shell builtin";
         }
         String ee = exiexe(command);
