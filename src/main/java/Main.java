@@ -1,6 +1,7 @@
 import java.util.*;
 import java.io.*;
 public class Main {
+    static File currDir = new File(System.getProperty("user.dir"));
     public static void main(String[] args) throws Exception {
         // TODO: Uncomment the code below to pass the first stage
         System.out.print("$ ");
@@ -14,7 +15,16 @@ public class Main {
                 System.out.println(command.substring(5, command.length()));
             }
             else if(command.equals("pwd")){
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currDir.getAbsolutePath());
+            }
+            else if(command.startsWith("cd ")){
+                File newDir = new File(command.substring(3));
+                if(newDir.exists() && newDir.isDirectory()){
+                    currDir = newDir;
+                }
+                else{
+                    System.out.println("cd: " + command.substring(3) + ": No such file or directory");
+                }
             }
             else{
                 String[] part = command.split("\\s+");
@@ -41,6 +51,7 @@ public class Main {
             case "exit":
             case "type":
             case "pwd":
+            case "cd":
                 return command + " is a shell builtin";
         }
         String ee = exiexe(command);
