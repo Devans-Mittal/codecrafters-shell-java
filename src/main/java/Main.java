@@ -2,93 +2,88 @@ import java.util.*;
 import java.io.*;
 public class Main {
     static File currDir = new File(System.getProperty("user.dir"));
+    static List<Job> jobs = new ArrayList<>();
+    static int nextJobId = 1;
     public static void main(String[] args) throws Exception {
         Scanner sx = new Scanner(System.in);
         while(true){
+            jobs.removeIf(job -> !job.process.isAlive());
+
             System.out.print("$ ");
             String command = sx.nextLine();
+
             if(command.equals("exit") || command.equals("exit 0")){break;}
             else if(command.trim().isEmpty()){continue;} 
-            else if(command.startsWith("type ")){
-                Redirection r = parse(tokenize(command));
-                createErrFileIfNeeded(r);
-                PrintStream out = getOut(r);
-                out.println(which(r.cmd.get(1)));
-                if(out != System.out) out.close();
-            }
-            else if(command.equals("jobs")){
+
+            List<String> tokens = tokenize(command);
+            Redirection r = parse(tokens);
+            if (r.cmd.isEmpty()) {
                 continue;
             }
-            else if(command.startsWith("echo ")){
-                Redirection r = parse(tokenize(command));
-                createErrFileIfNeeded(r);
-                PrintStream out = getOut(r);
-                for(int i = 1; i < r.cmd.size(); i++){
-                    if(i > 1) out.print(" ");
-                    out.print(r.cmd.get(i));
-                }
-                out.println();
-                if(out != System.out) out.close();
-            }
-            else if(command.startsWith("pwd")){
-                Redirection r = parse(tokenize(command));
-                createErrFileIfNeeded(r);
-                PrintStream out = getOut(r);
-                out.println(currDir.getAbsolutePath());
-                if(out != System.out) out.close();
-            }
-            else if(command.startsWith("cd ")){
-                String p = command.substring(3).trim();
-                if(p.equals("~")){
-                    currDir = new File(System.getenv("HOME")).getCanonicalFile();
-                }
-                else{
-                    File newDir = new File(p);
-                    if(!newDir.isAbsolute()){
-                        newDir = new File(currDir, p);
-                    }
-                    newDir = newDir.getCanonicalFile();
-                    if(newDir.isDirectory()){
-                        currDir = newDir;
-                    }
-                    else{
-                        System.out.println("cd: " + command.substring(3) + ": No such file or directory");
-                    }
-                }
-            }
-            else{
-                List<String> tokens = tokenize(command);
-                Redirection r = parse(tokens);
-                if (r.cmd.isEmpty()) continue;
-                String ee = exiexe(r.cmd.get(0));
+            String cmd = r.cmd.get(0);
 
-                if (ee != null) {
-                    ProcessBuilder pb = new ProcessBuilder(r.cmd);
-                    pb.directory(currDir);
-
-                    // stdout
-                    if (r.stdout == null) {
-                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                    } else if (r.appendOut) {
-                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(r.stdout));
+            switch(cmd) {
+                case "echo":{
+                    createErrFileIfNeeded(r);
+                    PrintStream out = getOut(r);
+                    for(int i = 1; i < r.cmd.size(); i++){
+                        if(i > 1) out.print(" ");
+                        out.print(r.cmd.get(i));
+                    }
+                    out.println();
+                    if(out != System.out) out.close();
+                    break;
+                }
+                case "pwd":{
+                    createErrFileIfNeeded(r);
+                    PrintStream out = getOut(r);
+                    out.println(currDir.getAbsolutePath());
+                    if(out != System.out) out.close();
+                    break;
+                }
+                case "type":{
+                    createErrFileIfNeeded(r);
+                    PrintStream out = getOut(r);
+                    if (r.cmd.size() > 1) {
+                        out.println(which(r.cmd.get(1)));
+                    }
+                    if (out != System.out) out.close();
+                    break;
+                }
+                case "cd":{
+                    if (r.cmd.size() < 2) break;
+                    String p = r.cmd.get(1);
+                    if (p.equals("~")) {
+                        currDir = new File(System.getenv("HOME")).getCanonicalFile();
                     } else {
-                        pb.redirectOutput(r.stdout);
+                        File newDir = new File(p);
+                        if (!newDir.isAbsolute()) {
+                            newDir = new File(currDir, p);
+                        }
+                        newDir = newDir.getCanonicalFile();
+                        if (newDir.isDirectory()) {
+                            currDir = newDir;
+                        } else {
+                            System.out.println("cd: " + p + ": No such file or directory");
+                        }
                     }
-
-                    // stderr
-                    if (r.stderr == null) {
-                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    } else if (r.appendErr) {
-                        pb.redirectError(ProcessBuilder.Redirect.appendTo(r.stderr));
-                    } else {
-                        pb.redirectError(r.stderr);
-                    }
-
-                    Process p = pb.start();
-                    p.waitFor();
+                    break;
                 }
-                else{
-                    System.out.println(command + ": command not found");
+                case "jobs":{
+                    Iterator<Job> it = jobs.iterator();
+                    while (it.hasNext()) {
+                        Job j = it.next();
+                        if (!j.process.isAlive()) {
+                            it.remove();
+                            continue;
+                        }
+                        System.out.println("[" + j.id + "] Running " + j.command);
+                    }
+                    break;
+                }
+                default: {
+                    runExternal(r, command);
+                    break;
                 }
             }
         }
@@ -142,6 +137,16 @@ public class Main {
             }
             
             if (!inSingle && !inDouble) {
+                if (c == '&') {
+                    if (curr.length() > 0) {
+                        tokens.add(curr.toString());
+                        curr.setLength(0);
+                    }
+
+                    tokens.add("&");
+                    continue;
+                }
+
                 if (c == '>' ||
                     ((c == '1' || c == '2')
                         && i + 1 < command.length()
@@ -247,7 +252,14 @@ public class Main {
                     r.stderr = new File(tokens.get(++i));
                     r.appendErr = true;
                     break;
-
+                case "&":
+                    if(i == tokens.size() - 1){
+                        r.background = true;
+                    }
+                    else{
+                        r.cmd.add("&");
+                    }
+                    break;
                 default:
                     r.cmd.add(t);
             }
@@ -262,6 +274,7 @@ public class Main {
         File stderr = null;
         boolean appendOut = false;
         boolean appendErr = false;
+        boolean background = false;
     }
 
     public static PrintStream getOut(Redirection r) throws Exception {
@@ -283,6 +296,57 @@ public class Main {
     public static void createErrFileIfNeeded(Redirection r) throws Exception {
         if (r.stderr != null) {
             new FileOutputStream(r.stderr, r.appendErr).close();
+        }
+    }
+
+    static class Job {
+        int id;
+        Process process;
+        String command;
+
+        Job(int id, Process process, String command) {
+            this.id = id;
+            this.process = process;
+            this.command = command;
+        }
+    }
+
+    public static void runExternal(Redirection r, String rawCommand) throws Exception {
+
+        String ee = exiexe(r.cmd.get(0));
+
+        if (ee == null) {
+            System.out.println(rawCommand + ": command not found");
+            return;
+        }
+
+        ProcessBuilder pb = new ProcessBuilder(r.cmd);
+        pb.directory(currDir);
+
+        // stdout
+        if (r.stdout == null) {
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        } else if (r.appendOut) {
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(r.stdout));
+        } else {
+            pb.redirectOutput(r.stdout);
+        }
+
+        // stderr
+        if (r.stderr == null) {
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        } else if (r.appendErr) {
+            pb.redirectError(ProcessBuilder.Redirect.appendTo(r.stderr));
+        } else {
+            pb.redirectError(r.stderr);
+        }
+
+        Process p = pb.start();
+
+        if (r.background) {
+            jobs.add(new Job(nextJobId++, p, String.join(" ", r.cmd)));
+        } else {
+            p.waitFor();
         }
     }
 }
