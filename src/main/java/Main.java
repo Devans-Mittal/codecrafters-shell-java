@@ -10,19 +10,26 @@ public class Main {
             if(command.equals("exit") || command.equals("exit 0")){break;}
             else if(command.trim().isEmpty()){continue;} 
             else if(command.startsWith("type ")){
-                System.out.println(which(command.substring(5, command.length())));
+                Redirection r = parse(tokenize(command));
+                PrintStream out = getOut(r);
+                out.println(which(r.cmd.get(1)));
+                if(out != System.out) out.close();
             }
             else if(command.startsWith("echo ")){
-                List<String> tokens = tokenize(command);
-                for(int i = 1; i < tokens.size(); i++){
-                    if(i > 1) System.out.print(" ");
-                    System.out.print(tokens.get(i));
+                Redirection r = parse(tokenize(command));
+                PrintStream out = getOut(r);
+                for(int i = 1; i < r.cmd.size(); i++){
+                    if(i > 1) out.print(" ");
+                    out.print(r.cmd.get(i));
                 }
-                System.out.println();
-
+                out.println();
+                if(out != System.out) out.close();
             }
-            else if(command.equals("pwd")){
-                System.out.println(currDir.getAbsolutePath());
+            else if(command.startsWith("pwd")){
+                Redirection r = parse(tokenize(command));
+                PrintStream out = getOut(r);
+                out.println(currDir.getAbsolutePath());
+                if(out != System.out) out.close();
             }
             else if(command.startsWith("cd ")){
                 String p = command.substring(3).trim();
@@ -44,12 +51,33 @@ public class Main {
                 }
             }
             else{
-                List<String> part = tokenize(command);
-                String ee = exiexe(part.get(0));
-                if(ee != null){
-                    ProcessBuilder pb = new ProcessBuilder(part);
+                List<String> tokens = tokenize(command);
+                Redirection r = parse(tokens);
+                if (r.cmd.isEmpty()) continue;
+                String ee = exiexe(r.cmd.get(0));
+
+                if (ee != null) {
+                    ProcessBuilder pb = new ProcessBuilder(r.cmd);
                     pb.directory(currDir);
-                    pb.inheritIO();
+
+                    // stdout
+                    if (r.stdout == null) {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    } else if (r.appendOut) {
+                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(r.stdout));
+                    } else {
+                        pb.redirectOutput(r.stdout);
+                    }
+
+                    // stderr
+                    if (r.stderr == null) {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    } else if (r.appendErr) {
+                        pb.redirectError(ProcessBuilder.Redirect.appendTo(r.stderr));
+                    } else {
+                        pb.redirectError(r.stderr);
+                    }
+
                     Process p = pb.start();
                     p.waitFor();
                 }
@@ -105,6 +133,40 @@ public class Main {
                 escaping = false;
                 continue;
             }
+            
+            if (!inSingle && !inDouble) {
+                if (c == '>' || c == '1' || c == '2') {
+                    if (curr.length() > 0) {
+                        tokens.add(curr.toString());
+                        curr.setLength(0);
+                    }
+                    // 1> 1>> 2> 2>>
+                    if ((c == '1' || c == '2')
+                            && i + 1 < command.length()
+                            && command.charAt(i + 1) == '>') {
+                        String op = "" + c + ">";
+                        i++;
+                        if (i + 1 < command.length()
+                                && command.charAt(i + 1) == '>') {
+                            op += ">";
+                            i++;
+                        }
+                        tokens.add(op);
+                        continue;
+                    }
+                    // > >>
+                    if (c == '>') {
+                        String op = ">";
+                        if (i + 1 < command.length()
+                                && command.charAt(i + 1) == '>') {
+                            op = ">>";
+                            i++;
+                        }
+                        tokens.add(op);
+                        continue;
+                    }
+                }
+            }
 
             if (inDouble && c == '\\' && i + 1 < command.length()) {
                 char next = command.charAt(i + 1);
@@ -145,5 +207,66 @@ public class Main {
         }
 
         return tokens;
+    }
+
+    public static Redirection parse(List<String> tokens) {
+        Redirection r = new Redirection();
+
+        for (int i = 0; i < tokens.size(); i++) {
+            String t = tokens.get(i);
+
+            switch (t) {
+                case ">":
+                case "1>":
+                    r.stdout = new File(tokens.get(++i));
+                    r.appendOut = false;
+                    break;
+
+                case ">>":
+                case "1>>":
+                    r.stdout = new File(tokens.get(++i));
+                    r.appendOut = true;
+                    break;
+
+                case "2>":
+                    r.stderr = new File(tokens.get(++i));
+                    r.appendErr = false;
+                    break;
+
+                case "2>>":
+                    r.stderr = new File(tokens.get(++i));
+                    r.appendErr = true;
+                    break;
+
+                default:
+                    r.cmd.add(t);
+            }
+        }
+
+        return r;
+    }
+
+    static class Redirection {
+        List<String> cmd = new ArrayList<>();
+        File stdout = null;
+        File stderr = null;
+        boolean appendOut = false;
+        boolean appendErr = false;
+    }
+
+    public static PrintStream getOut(Redirection r) throws Exception {
+        if (r.stdout == null) return System.out;
+
+        return new PrintStream(
+            new FileOutputStream(r.stdout, r.appendOut)
+        );
+    }
+
+    public static PrintStream getErr(Redirection r) throws Exception {
+        if (r.stderr == null) return System.err;
+
+        return new PrintStream(
+            new FileOutputStream(r.stderr, r.appendErr)
+        );
     }
 }
