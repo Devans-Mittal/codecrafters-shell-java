@@ -135,7 +135,10 @@ public class Main {
             }
             
             if (!inSingle && !inDouble) {
-                if (c == '>' || c == '1' || c == '2') {
+                if (c == '>' ||
+                    ((c == '1' || c == '2')
+                        && i + 1 < command.length()
+                        && command.charAt(i + 1) == '>')) {
                     if (curr.length() > 0) {
                         tokens.add(curr.toString());
                         curr.setLength(0);
