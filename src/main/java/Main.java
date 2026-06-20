@@ -95,9 +95,33 @@ public class Main {
 
         boolean inSingle = false;
         boolean inDouble = false;
+        boolean escaping = false;
 
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
+
+            if (escaping) {
+                curr.append(c);
+                escaping = false;
+                continue;
+            }
+
+            if (inDouble && c == '\\' && i + 1 < command.length()) {
+                char next = command.charAt(i + 1);
+
+                if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                    curr.append(next);
+                    i++;
+                } else {
+                    curr.append('\\');
+                }
+                continue;
+            }
+
+            if (!inSingle && !inDouble && c == '\\') {
+                escaping = true;
+                continue;
+            }
 
             if (c == '\'' && !inDouble) {
                 inSingle = !inSingle;
