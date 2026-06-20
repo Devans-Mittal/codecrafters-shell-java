@@ -6,6 +6,10 @@ public class Main {
         System.out.print("$ ");
         Scanner sx = new Scanner(System.in);
         String command = sx.nextLine();
-        System.out.println(command + ": command not found");
+        while(!command.equals("exit")){
+            System.out.println(command + ": command not found");
+            System.out.print("$ ");
+            command = sx.nextLine();
+        }
     }
 }
