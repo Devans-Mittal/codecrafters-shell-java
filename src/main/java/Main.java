@@ -13,6 +13,9 @@ public class Main {
             else if(command.startsWith("echo ")){
                 System.out.println(command.substring(5, command.length()));
             }
+            else if(command.equals("pwd")){
+                System.out.println(System.getProperty("user.dir"));
+            }
             else{
                 String[] part = command.split("\\s+");
                 String ee = exiexe(part[0]);
@@ -37,6 +40,7 @@ public class Main {
             case "echo":
             case "exit":
             case "type":
+            case "pwd":
                 return command + " is a shell builtin";
         }
         String ee = exiexe(command);
