@@ -21,18 +21,20 @@ public class Main {
             else if(command.startsWith("cd ")){
                 String p = command.substring(3).trim();
                 if(p.equals("~")){
-                    currDir = new File(System.getProperty("user.home"));
-                }
-                File newDir = new File(p);
-                if(!newDir.isAbsolute()){
-                    newDir = new File(currDir, p);
-                }
-                newDir = newDir.getCanonicalFile();
-                if(newDir.isDirectory()){
-                    currDir = newDir;
+                    currDir = new File(System.getenv("HOME")).getCanonicalFile();
                 }
                 else{
-                    System.out.println("cd: " + command.substring(3) + ": No such file or directory");
+                    File newDir = new File(p);
+                    if(!newDir.isAbsolute()){
+                        newDir = new File(currDir, p);
+                    }
+                    newDir = newDir.getCanonicalFile();
+                    if(newDir.isDirectory()){
+                        currDir = newDir;
+                    }
+                    else{
+                        System.out.println("cd: " + command.substring(3) + ": No such file or directory");
+                    }
                 }
             }
             else{
