@@ -7,9 +7,15 @@ public class Main {
         Scanner sx = new Scanner(System.in);
         String command = sx.nextLine();
         while(!command.equals("exit")){
-            System.out.println(command + ": command not found");
+            if(command.startsWith("echo ")){
+                System.out.println(command.substring(5, command.length()));
+            }
+            else{
+                System.out.println(command + ": command not found");
+            }
             System.out.print("$ ");
             command = sx.nextLine();
         }
+
     }
 }
