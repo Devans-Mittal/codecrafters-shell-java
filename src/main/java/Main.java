@@ -13,8 +13,10 @@ public class Main {
             // cleanupDoneJobs();
 
             
-            System.out.print("$ ");
-            System.out.flush();
+            if (System.console() != null) {
+                System.out.print("$ ");
+                System.out.flush();
+            }
             String command = sx.nextLine();
 
             if(command.equals("exit") || command.equals("exit 0")){break;}
