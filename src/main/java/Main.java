@@ -13,7 +13,7 @@ public class Main {
             // cleanupDoneJobs();
 
             
-            if (System.console() != null) {
+            if (System.console() != null && args.length == 0) {
                 System.out.print("$ ");
                 System.out.flush();
             }
