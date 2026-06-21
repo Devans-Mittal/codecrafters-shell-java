@@ -82,7 +82,7 @@ public class Main {
                         }
                         String state = j.done ? "Done" : "Running";
                         System.out.printf(
-                            "[%d]%s  %-22s %s%n",
+                            "[%d]%s  %-21s %s%n",
                             j.id,
                             marker,
                             state,
@@ -375,8 +375,12 @@ public class Main {
 
     static void reapJobs() {
         for (Job j : jobs) {
-            if (!j.done && !j.process.isAlive()) {
+            if (j.done) continue;
+            try {
+                j.process.exitValue(); // succeeds only if process has exited
                 j.done = true;
+            } catch (IllegalThreadStateException e) {
+                // still running
             }
         }
     }
