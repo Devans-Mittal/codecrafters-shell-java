@@ -361,8 +361,17 @@ public class Main {
 
                 Thread t = new Thread(() -> {
                     try (in; out) {
-                        in.transferTo(out);
-                    } catch (Exception ignored) {}
+                        byte[] buffer = new byte[8192];
+                        int read;
+                        while ((read = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, read);
+                            out.flush(); // <-- CRUCIAL: Wakes up the next process immediately!
+                        }
+                    } catch (Exception ignored) {
+                        // When 'head' exits, writing to 'out' throws a "Broken pipe" exception.
+                        // Ignoring it here is correct, and the try-with-resources closes 'in', 
+                        // which correctly sends a SIGPIPE to 'tail'.
+                    }
                 });
                 t.start();
             }
@@ -371,14 +380,17 @@ public class Main {
                 prevOut = p.getInputStream();
             } else {
                 InputStream in = p.getInputStream();
-                // Do this synchronously on the main thread!
+
+                // Synchronous manual pump for the final output
                 try {
-                    in.transferTo(System.out);
-                    System.out.flush();
-                    p.waitFor(); // Block until the final process exits
-                } catch (Exception ignored) {
-                    // Handle or ignore gracefully
-                }
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        System.out.write(buffer, 0, read);
+                        System.out.flush(); // <-- CRUCIAL: Print to terminal immediately
+                    }
+                    p.waitFor();
+                } catch (Exception ignored) {}
             }
         }
     }
