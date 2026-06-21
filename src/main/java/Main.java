@@ -9,6 +9,8 @@ public class Main {
         Scanner sx = new Scanner(System.in);
         while(true){
             reapJobs();
+            printDoneNotifications();
+            cleanupDoneJobs();
 
             System.out.print("$ ");
             String command = sx.nextLine();
@@ -81,14 +83,26 @@ public class Main {
                             marker = "-";
                         }
                         String state = j.done ? "Done" : "Running";
+                        String cmdText;
+                        if (j.done) {
+                            cmdText = j.command.replaceAll("\\s*&\\s*$", "");
+                        } else {
+                            cmdText = j.command;
+                        }
                         System.out.printf(
                             "[%d]%s  %-22s %s%n",
                             j.id,
                             marker,
                             state,
-                            j.command.replaceAll("\\s*&\\s*$", "")
+                            cmdText
                         );
                     }
+                    for (Job j : jobs) {
+                        if (j.done) {
+                            j.reported = true;
+                        }
+                    }
+                    cleanupDoneJobs();
                     break;
                 }
                 default: {
@@ -314,6 +328,7 @@ public class Main {
         String command;
         boolean done = false;
         boolean reported = false;
+        boolean notified = false;
         Job(int id, Process process, String command) {
             this.id = id;
             this.process = process;
@@ -368,28 +383,17 @@ public class Main {
     }
 
     static void reapJobs() {
-        List<Job> finished = new ArrayList<>();
+        // List<Job> finished = new ArrayList<>();
         for (Job j : jobs) {
             if (j.done) continue;
             try {
                 j.process.exitValue(); // exited
                 j.done = true;
-                finished.add(j);
+                // finished.add(j);
             } catch (IllegalThreadStateException e) {
                 // still running
             }
         }
-        for (Job j : finished) {
-            String marker = getMarker(j);
-            System.out.printf(
-                "[%d]%s  Done                 %s%n",
-                j.id,
-                marker,
-                j.command.replaceAll("\\s*&\\s*$", "")
-            );
-            j.reported = true;
-        }
-        cleanupDoneJobs();
     }
 
     static String getMarker(Job target) {
@@ -418,5 +422,17 @@ public class Main {
         }
     }
 
-
+    static void printDoneNotifications() {
+        for (Job j : jobs) {
+            if (j.done && !j.reported) {
+                System.out.printf(
+                    "[%d]%s  Done                 %s%n",
+                    j.id,
+                    getMarker(j),
+                    j.command.replaceAll("\\s*&\\s*$", "")
+                );
+                j.reported = true;
+            }
+        }
+    }
 }
