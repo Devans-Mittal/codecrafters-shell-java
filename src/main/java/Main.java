@@ -77,7 +77,7 @@ public class Main {
                             it.remove();
                             continue;
                         }
-                        System.out.printf("[%d]+  Running                 %s &%n",
+                        System.out.printf("[%d]+  Running                 %s%n",
                                 j.id,
                                 j.command);
                     }
