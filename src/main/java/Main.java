@@ -371,14 +371,14 @@ public class Main {
                 prevOut = p.getInputStream();
             } else {
                 InputStream in = p.getInputStream();
-
-                Thread t = new Thread(() -> {
-                    try {
-                        in.transferTo(System.out);
-                        System.out.flush();
-                    } catch (Exception ignored) {}
-                });
-                t.start();
+                // Do this synchronously on the main thread!
+                try {
+                    in.transferTo(System.out);
+                    System.out.flush();
+                    p.waitFor(); // Block until the final process exits
+                } catch (Exception ignored) {
+                    // Handle or ignore gracefully
+                }
             }
         }
     }
