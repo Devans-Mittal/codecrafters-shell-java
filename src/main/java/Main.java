@@ -80,13 +80,21 @@ public class Main {
                         } else if (i == jobs.size() - 2) {
                             marker = "-";
                         }
+                        String state = j.done ? "Done" : "Running";
                         System.out.printf(
-                            "[%d]%s  Running                 %s%n",
+                            "[%d]%s  %-22s %s%n",
                             j.id,
                             marker,
-                            j.command
+                            state,
+                            j.command.replaceAll("\\s*&\\s*$", "")
                         );
                     }
+                    for (Job j : jobs) {
+                        if (j.done) {
+                            j.reported = true;
+                        }
+                    }
+                    cleanupDoneJobs();
                     break;
                 }
                 default: {
@@ -310,7 +318,8 @@ public class Main {
         int id;
         Process process;
         String command;
-
+        boolean done = false;
+        boolean reported = false;
         Job(int id, Process process, String command) {
             this.id = id;
             this.process = process;
@@ -352,7 +361,8 @@ public class Main {
 
         if (r.background) {
             int id = allocateJobId();
-            jobs.add(new Job(id, p, rawCommand));
+            String displayCmd = rawCommand.trim();
+            jobs.add(new Job(id, p, displayCmd));
             System.out.println("[" + id + "] " + getPid(p));
         } else {
             p.waitFor();
@@ -364,14 +374,9 @@ public class Main {
     }
 
     static void reapJobs() {
-        Iterator<Job> it = jobs.iterator();
-
-        while (it.hasNext()) {
-            Job j = it.next();
-
-            if (!j.process.isAlive()) {
-                it.remove();
-                freeJobIds.add(j.id);
+        for (Job j : jobs) {
+            if (!j.done && !j.process.isAlive()) {
+                j.done = true;
             }
         }
     }
@@ -383,4 +388,17 @@ public class Main {
 
         return nextJobId++;
     }
+
+    static void cleanupDoneJobs() {
+        Iterator<Job> it = jobs.iterator();
+        while (it.hasNext()) {
+            Job j = it.next();
+            if (j.done && j.reported) {
+                freeJobIds.add(j.id);
+                it.remove();
+            }
+        }
+    }
+
+
 }
