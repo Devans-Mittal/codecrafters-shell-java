@@ -87,7 +87,6 @@ public class Main {
                 }
             }
         }
-
     }
 
     public static String which(String command){
