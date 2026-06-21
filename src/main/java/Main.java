@@ -77,7 +77,9 @@ public class Main {
                             it.remove();
                             continue;
                         }
-                        System.out.println("[" + j.id + "] Running " + j.command);
+                        System.out.printf("[%d]+  Running                 %s &%n",
+                                j.id,
+                                j.command);
                     }
                     break;
                 }
@@ -344,7 +346,7 @@ public class Main {
 
         if (r.background) {
             int id = nextJobId++;
-            jobs.add(new Job(id, p, String.join(" ", r.cmd)));
+            jobs.add(new Job(id, p, rawCommand));
             System.out.println("[" + id + "] " + getPid(p));
         } else {
             p.waitFor();
