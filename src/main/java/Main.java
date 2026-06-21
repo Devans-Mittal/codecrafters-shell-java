@@ -546,15 +546,15 @@ public class Main {
     }
 
     static String getMarker(Job target) {
-        List<Job> active = new ArrayList<>();
-        for (Job j : jobs) {
-            if (!j.done) active.add(j);
-        }
-
-        int idx = active.indexOf(target);
-
-        if (idx == active.size() - 1) return "+";
-        if (idx == active.size() - 2) return "-";
+        // Just look at the main jobs list!
+        int idx = jobs.indexOf(target);
+        
+        // If it's the last job in the list, it's the current (+) job
+        if (idx == jobs.size() - 1) return "+";
+        
+        // If it's the second to last, it's the previous (-) job
+        if (idx == jobs.size() - 2) return "-";
+        
         return " ";
     }
 
