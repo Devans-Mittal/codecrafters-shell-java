@@ -12,8 +12,10 @@ public class Main {
             printDoneNotifications();
             // cleanupDoneJobs();
 
-            System.err.print("$ ");
-            System.err.flush();
+            if (sx.hasNextLine()) {
+                System.out.print("$ ");
+                System.out.flush();
+            }
             String command = sx.nextLine();
 
             if(command.equals("exit") || command.equals("exit 0")){break;}
@@ -330,7 +332,7 @@ public class Main {
                 byte[] data = baos.toByteArray();
 
                 if (prevOut != null) {
-                    prevOut.readAllBytes(); // drain old stream safely
+                    // prevOut.readAllBytes(); // drain old stream safely
                 }
 
                 if (!isLast) {
