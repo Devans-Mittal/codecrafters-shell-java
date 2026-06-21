@@ -10,7 +10,7 @@ public class Main {
         while(true){
             reapJobs();
             printDoneNotifications();
-            cleanupDoneJobs();
+            // cleanupDoneJobs();
 
             System.out.print("$ ");
             String command = sx.nextLine();
@@ -74,33 +74,24 @@ public class Main {
                 }
                 case "jobs":{
                     reapJobs();
+                    List<Job> active = new ArrayList<>(jobs);
                     for (int i = 0; i < jobs.size(); i++) {
                         Job j = jobs.get(i);
-                        String marker = " ";
-                        if (i == jobs.size() - 1) {
-                            marker = "+";
-                        } else if (i == jobs.size() - 2) {
-                            marker = "-";
-                        }
+                        String marker = getMarker(j);
                         String state = j.done ? "Done" : "Running";
-                        String cmdText;
-                        if (j.done) {
-                            cmdText = j.command.replaceAll("\\s*&\\s*$", "");
-                        } else {
-                            cmdText = j.command;
-                        }
+                        String cmdText = j.done
+                                ? j.command.replaceAll("\\s*&\\s*$", "")
+                                : j.command;
                         System.out.printf(
-                            "[%d]%s  %-22s %s%n",
-                            j.id,
-                            marker,
-                            state,
-                            cmdText
+                                "[%d]%s  %-22s %s%n",
+                                j.id,
+                                marker,
+                                state,
+                                cmdText
                         );
                     }
                     for (Job j : jobs) {
-                        if (j.done) {
-                            j.reported = true;
-                        }
+                        if (j.done) j.reported = true;
                     }
                     cleanupDoneJobs();
                     break;
@@ -397,10 +388,15 @@ public class Main {
     }
 
     static String getMarker(Job target) {
-        int idx = jobs.indexOf(target);
+        List<Job> active = new ArrayList<>();
+        for (Job j : jobs) {
+            if (!j.done) active.add(j);
+        }
 
-        if (idx == jobs.size() - 1) return "+";
-        if (idx == jobs.size() - 2) return "-";
+        int idx = active.indexOf(target);
+
+        if (idx == active.size() - 1) return "+";
+        if (idx == active.size() - 2) return "-";
         return " ";
     }
 
