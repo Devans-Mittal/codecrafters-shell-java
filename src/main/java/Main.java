@@ -352,12 +352,6 @@ public class Main {
     }
 
     public static long getPid(Process p) {
-        try {
-            java.lang.reflect.Field f = p.getClass().getDeclaredField("pid");
-            f.setAccessible(true);
-            return f.getLong(p);
-        } catch (Exception e) {
-            return -1;
-        }
+        return p.pid();
     }
 }
