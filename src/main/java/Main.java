@@ -82,19 +82,13 @@ public class Main {
                         }
                         String state = j.done ? "Done" : "Running";
                         System.out.printf(
-                            "[%d]%s  %-21s %s%n",
+                            "[%d]%s  %-22s %s%n",
                             j.id,
                             marker,
                             state,
                             j.command.replaceAll("\\s*&\\s*$", "")
                         );
                     }
-                    for (Job j : jobs) {
-                        if (j.done) {
-                            j.reported = true;
-                        }
-                    }
-                    cleanupDoneJobs();
                     break;
                 }
                 default: {
@@ -374,22 +368,42 @@ public class Main {
     }
 
     static void reapJobs() {
+        List<Job> finished = new ArrayList<>();
         for (Job j : jobs) {
             if (j.done) continue;
             try {
-                j.process.exitValue(); // succeeds only if process has exited
+                j.process.exitValue(); // exited
                 j.done = true;
+                finished.add(j);
             } catch (IllegalThreadStateException e) {
                 // still running
             }
         }
+        for (Job j : finished) {
+            String marker = getMarker(j);
+            System.out.printf(
+                "[%d]%s  Done                 %s%n",
+                j.id,
+                marker,
+                j.command.replaceAll("\\s*&\\s*$", "")
+            );
+            j.reported = true;
+        }
+        cleanupDoneJobs();
+    }
+
+    static String getMarker(Job target) {
+        int idx = jobs.indexOf(target);
+
+        if (idx == jobs.size() - 1) return "+";
+        if (idx == jobs.size() - 2) return "-";
+        return " ";
     }
 
     static int allocateJobId() {
         if (!freeJobIds.isEmpty()) {
             return freeJobIds.poll();
         }
-
         return nextJobId++;
     }
 
