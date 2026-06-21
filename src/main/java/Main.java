@@ -19,32 +19,37 @@ public class Main {
             else if(command.trim().isEmpty()){continue;} 
 
             List<String> tokens = tokenize(command);
-            Redirection r = parse(tokens);
-            if (r.cmd.isEmpty()) {
+
+            if (tokens.contains("|")) {
+                runPipeline(parsePipeline(tokens));
                 continue;
             }
+
+            Redirection r = parse(tokens);
+            if (r.cmd.isEmpty()) continue;
+
             String cmd = r.cmd.get(0);
 
-            switch(cmd) {
-                case "echo":{
+            switch (cmd) {
+                case "echo": {
                     createErrFileIfNeeded(r);
                     PrintStream out = getOut(r);
-                    for(int i = 1; i < r.cmd.size(); i++){
-                        if(i > 1) out.print(" ");
+                    for (int i = 1; i < r.cmd.size(); i++) {
+                        if (i > 1) out.print(" ");
                         out.print(r.cmd.get(i));
                     }
                     out.println();
-                    if(out != System.out) out.close();
+                    if (out != System.out) out.close();
                     break;
                 }
-                case "pwd":{
+                case "pwd": {
                     createErrFileIfNeeded(r);
                     PrintStream out = getOut(r);
                     out.println(currDir.getAbsolutePath());
-                    if(out != System.out) out.close();
+                    if (out != System.out) out.close();
                     break;
                 }
-                case "type":{
+                case "type": {
                     createErrFileIfNeeded(r);
                     PrintStream out = getOut(r);
                     if (r.cmd.size() > 1) {
@@ -53,9 +58,10 @@ public class Main {
                     if (out != System.out) out.close();
                     break;
                 }
-                case "cd":{
+                case "cd": {
                     if (r.cmd.size() < 2) break;
                     String p = r.cmd.get(1);
+
                     if (p.equals("~")) {
                         currDir = new File(System.getenv("HOME")).getCanonicalFile();
                     } else {
@@ -72,34 +78,24 @@ public class Main {
                     }
                     break;
                 }
-                case "jobs":{
+                case "jobs": {
                     reapJobs();
-                    List<Job> active = new ArrayList<>(jobs);
-                    for (int i = 0; i < jobs.size(); i++) {
-                        Job j = jobs.get(i);
+                    for (Job j : jobs) {
                         String marker = getMarker(j);
                         String state = j.done ? "Done" : "Running";
                         String cmdText = j.done
                                 ? j.command.replaceAll("\\s*&\\s*$", "")
                                 : j.command;
-                        System.out.printf(
-                                "[%d]%s  %-22s %s%n",
-                                j.id,
-                                marker,
-                                state,
-                                cmdText
-                        );
+
+                        System.out.printf("[%d]%s  %-22s %s%n",
+                                j.id, marker, state, cmdText);
                     }
-                    for (Job j : jobs) {
-                        if (j.done) j.reported = true;
-                    }
+                    for (Job j : jobs) if (j.done) j.reported = true;
                     cleanupDoneJobs();
                     break;
                 }
-                default: {
+                default:
                     runExternal(r, command);
-                    break;
-                }
             }
         }
     }
@@ -158,6 +154,15 @@ public class Main {
                     }
 
                     tokens.add("&");
+                    continue;
+                }
+
+                if (c == '|') {
+                    if (curr.length() > 0) {
+                        tokens.add(curr.toString());
+                        curr.setLength(0);
+                    }
+                    tokens.add("|");
                     continue;
                 }
 
@@ -280,6 +285,140 @@ public class Main {
         }
 
         return r;
+    }
+
+    static List<List<String>> parsePipeline(List<String> tokens) {
+        List<List<String>> pipeline = new ArrayList<>();
+        List<String> current = new ArrayList<>();
+
+        for (String t : tokens) {
+            if (t.equals("|")) {
+                pipeline.add(current);
+                current = new ArrayList<>();
+            } else {
+                current.add(t);
+            }
+        }
+
+        if (!current.isEmpty()) {
+            pipeline.add(current);
+        }
+
+        return pipeline;
+    }
+
+    static void runPipeline(List<List<String>> cmds) throws Exception {
+
+        InputStream prevOut = null;
+
+        for (int i = 0; i < cmds.size(); i++) {
+
+            List<String> cmd = cmds.get(i);
+            boolean isLast = (i == cmds.size() - 1);
+
+            PipedOutputStream pipeOut = isLast ? null : new PipedOutputStream();
+            PipedInputStream pipeIn = isLast ? null : new PipedInputStream(pipeOut);
+
+            boolean isBuiltin = isBuiltin(cmd.get(0));
+
+            if (isBuiltin) {
+
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                executeBuiltin(cmd, baos);
+
+                byte[] data = baos.toByteArray();
+
+                if (prevOut != null) {
+                    prevOut.readAllBytes(); // drain old stream safely
+                }
+
+                if (!isLast) {
+                    pipeOut.write(data);
+                    pipeOut.close();
+                    prevOut = pipeIn;
+                } else {
+                    System.out.write(data);
+                }
+
+                continue;
+            }
+
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.directory(currDir);
+
+            Process p = pb.start();
+
+            // FEED INPUT
+            if (prevOut != null) {
+                InputStream in = prevOut;
+                OutputStream out = p.getOutputStream();
+
+                Thread t = new Thread(() -> {
+                    try (in; out) {
+                        in.transferTo(out);
+                    } catch (Exception ignored) {}
+                });
+                t.start();
+            }
+
+            if (!isLast) {
+                prevOut = p.getInputStream();
+            } else {
+                InputStream in = p.getInputStream();
+
+                Thread t = new Thread(() -> {
+                    try (in; OutputStream os = System.out) {
+                        in.transferTo(os);
+                    } catch (Exception ignored) {}
+                });
+                t.start();
+            }
+        }
+    }
+
+    static boolean isBuiltin(String cmd) {
+        return cmd.equals("echo") ||
+            cmd.equals("pwd") ||
+            cmd.equals("type") ||
+            cmd.equals("cd") ||
+            cmd.equals("jobs");
+    }
+
+    static void executeBuiltin(List<String> cmd, OutputStream out) throws Exception {
+        PrintStream ps = new PrintStream(out);
+
+        String name = cmd.get(0);
+
+        switch (name) {
+            case "echo":
+                for (int i = 1; i < cmd.size(); i++) {
+                    if (i > 1) ps.print(" ");
+                    ps.print(cmd.get(i));
+                }
+                ps.println();
+                break;
+
+            case "pwd":
+                ps.println(currDir.getAbsolutePath());
+                break;
+
+            case "type":
+                if (cmd.size() > 1) {
+                    ps.println(which(cmd.get(1)));
+                }
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    static void transferAsync(InputStream in, OutputStream out) {
+        new Thread(() -> {
+            try (in; out) {
+                in.transferTo(out);
+            } catch (Exception ignored) {}
+        }).start();
     }
 
     static class Redirection {
