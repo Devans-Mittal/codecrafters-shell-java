@@ -10,7 +10,7 @@ public class Main {
         while(true){
             reapJobs();
             printDoneNotifications();
-            // cleanupDoneJobs();
+            cleanupDoneJobs();
 
             
             if (System.console() != null && args.length == 0) {
