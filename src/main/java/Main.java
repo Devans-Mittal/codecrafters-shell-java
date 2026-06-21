@@ -4,10 +4,11 @@ public class Main {
     static File currDir = new File(System.getProperty("user.dir"));
     static List<Job> jobs = new ArrayList<>();
     static int nextJobId = 1;
+    static PriorityQueue<Integer> freeJobIds = new PriorityQueue<>();
     public static void main(String[] args) throws Exception {
         Scanner sx = new Scanner(System.in);
         while(true){
-            jobs.removeIf(job -> !job.process.isAlive());
+            reapJobs();
 
             System.out.print("$ ");
             String command = sx.nextLine();
@@ -70,16 +71,21 @@ public class Main {
                     break;
                 }
                 case "jobs":{
-                    Iterator<Job> it = jobs.iterator();
-                    while (it.hasNext()) {
-                        Job j = it.next();
-                        if (!j.process.isAlive()) {
-                            it.remove();
-                            continue;
+                    reapJobs();
+                    for (int i = 0; i < jobs.size(); i++) {
+                        Job j = jobs.get(i);
+                        String marker = " ";
+                        if (i == jobs.size() - 1) {
+                            marker = "+";
+                        } else if (i == jobs.size() - 2) {
+                            marker = "-";
                         }
-                        System.out.printf("[%d]+  Running                 %s%n",
-                                j.id,
-                                j.command);
+                        System.out.printf(
+                            "[%d]%s  Running                 %s%n",
+                            j.id,
+                            marker,
+                            j.command
+                        );
                     }
                     break;
                 }
@@ -345,7 +351,7 @@ public class Main {
         Process p = pb.start();
 
         if (r.background) {
-            int id = nextJobId++;
+            int id = allocateJobId();
             jobs.add(new Job(id, p, rawCommand));
             System.out.println("[" + id + "] " + getPid(p));
         } else {
@@ -355,5 +361,26 @@ public class Main {
 
     public static long getPid(Process p) {
         return p.pid();
+    }
+
+    static void reapJobs() {
+        Iterator<Job> it = jobs.iterator();
+
+        while (it.hasNext()) {
+            Job j = it.next();
+
+            if (!j.process.isAlive()) {
+                it.remove();
+                freeJobIds.add(j.id);
+            }
+        }
+    }
+
+    static int allocateJobId() {
+        if (!freeJobIds.isEmpty()) {
+            return freeJobIds.poll();
+        }
+
+        return nextJobId++;
     }
 }
