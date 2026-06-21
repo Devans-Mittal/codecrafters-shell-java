@@ -12,8 +12,8 @@ public class Main {
             printDoneNotifications();
             // cleanupDoneJobs();
 
-            System.out.print("$ ");
-            System.out.flush();
+            System.err.print("$ ");
+            System.err.flush();
             String command = sx.nextLine();
 
             if(command.equals("exit") || command.equals("exit 0")){break;}
