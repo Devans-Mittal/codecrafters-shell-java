@@ -13,6 +13,7 @@ public class Main {
             // cleanupDoneJobs();
 
             System.out.print("$ ");
+            System.out.flush();
             String command = sx.nextLine();
 
             if(command.equals("exit") || command.equals("exit 0")){break;}
@@ -337,7 +338,9 @@ public class Main {
                     pipeOut.close();
                     prevOut = pipeIn;
                 } else {
-                    System.out.write(data);
+                    System.out.flush();
+                    System.out.print(new String(data));
+                    System.out.flush();
                 }
 
                 continue;
@@ -367,8 +370,9 @@ public class Main {
                 InputStream in = p.getInputStream();
 
                 Thread t = new Thread(() -> {
-                    try (in; OutputStream os = System.out) {
-                        in.transferTo(os);
+                    try {
+                        in.transferTo(System.out);
+                        System.out.flush();
                     } catch (Exception ignored) {}
                 });
                 t.start();
