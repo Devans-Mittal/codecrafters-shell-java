@@ -83,7 +83,10 @@ public class Main {
                     break;
                 }
                 case "jobs": {
+                    try { Thread.sleep(50); } catch (InterruptedException ignored) {}
+                    
                     reapJobs();
+                    
                     for (Job j : jobs) {
                         String marker = getMarker(j);
                         String state = j.done ? "Done" : "Running";
@@ -532,15 +535,12 @@ public class Main {
     }
 
     static void reapJobs() {
-        // List<Job> finished = new ArrayList<>();
         for (Job j : jobs) {
             if (j.done) continue;
-            try {
-                j.process.exitValue(); // exited
+            
+            // Much cleaner than catching IllegalThreadStateException!
+            if (!j.process.isAlive()) {
                 j.done = true;
-                // finished.add(j);
-            } catch (IllegalThreadStateException e) {
-                // still running
             }
         }
     }
